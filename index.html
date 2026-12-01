@@ -82,7 +82,7 @@ ol.help{padding-left:20px;margin:6px 0;font-size:13px}
 <nav id="nav">
   <button data-v="oggi" class="on"><span>📅</span>Oggi</button>
   <button data-v="invia"><span>✍️</span>Invia</button>
-  <button data-v="mie"><span>📒</span>Mie quote</button>
+  <button data-v="mie"><span>📒</span>Registro</button>
   <button data-v="bot"><span>🤖</span>Bot</button>
 </nav>
 <script>
@@ -115,6 +115,11 @@ function betText(x) {
   if (x.kind === "match") return `${x.name} · partita ${ou} ${x.line} ${st}`;
   return `${x.name} ${ou} ${x.line} ${st}`;
 }
+// the bot's own rules (run.js CFG): value from EV 3%; stake = quarter Kelly, at most 2% of the budget per bet
+const MIN_EV = 0.03, MAX_STAKE = 2;
+const lastOf = x => ({ p: x.last && x.last.p != null ? x.last.p : x.p, price: x.last ? x.last.price : x.price, ev: x.last && x.last.ev != null ? x.last.ev : x.ev });
+const evOf = x => lastOf(x).ev;
+const stakeOf = x => { const { p, price, ev } = lastOf(x); if (!(ev >= MIN_EV) || !(price > 1)) return 0; return Math.min(MAX_STAKE, Math.max(0, (p * price - 1) / (price - 1) / 4 * 100)); };
 const icon = s => s === "won" ? "✅" : s === "lost" ? "❌" : s === "pending" ? "⏳" : "➖";
 
 // ---------- GitHub ----------
@@ -235,18 +240,16 @@ function needTok(el) {
 }
 const forGame = (arr, id) => (arr || []).filter(x => x.espnId === id);
 function lineItem(x, extra) {
-  const ev = x.ev != null ? `<span class="${x.ev >= 0 ? "pos" : "neg"}">EV ${sgn(x.ev * 100, 1)}%</span>` : "";
+  const e = evOf(x), ev = e != null ? `<span class="${e >= MIN_EV ? "pos" : e >= 0 ? "mut" : "neg"}">EV ${sgn(e * 100, 1)}%</span>` : "";
   const res = x.status && x.status !== "pending" ? ` · esito ${esc(x.result)}` : "";
   const pr = x.profit != null && x.status !== "pending" ? `<div class="${x.profit >= 0 ? "pos" : "neg"}">${sgn(x.profit)}</div>` : "";
   return `<div class="it"><div class="ic0">${icon(x.status)}</div><div class="tx">${esc(betText(x))}<div class="mut">@ ${(+x.price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}${x.p != null ? " · prob. " + pct(x.p) : x.pm != null ? " · modello " + pct(x.pm) : ""}${res}${extra || ""}</div></div><div class="r">${ev}${pr}</div></div>`;
 }
 async function renderOggi() {
   const el = $("#v-oggi");
-  const day = nightDate(DAYOFF);
-  const head = `<div class="row" style="margin-bottom:10px"><button class="b sec" id="dPrev">◀</button><div class="grow" style="text-align:center"><b>Notte del ${new Date(day + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</b><div class="mut">orari italiani</div></div><button class="b sec" id="dNext">▶</button></div>`;
+  const day = nightDate(0);
+  const head = `<div style="margin-bottom:10px"><b>Partite della notte · ${new Date(day + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</b><div class="mut">orari italiani</div></div>`;
   el.innerHTML = head + `<div class="mut">Carico le partite…</div>`;
-  const bind = () => { $("#dPrev").onclick = () => { DAYOFF--; renderOggi(); }; $("#dNext").onclick = () => { DAYOFF++; renderOggi(); }; };
-  bind();
   const games = await loadGames(day);
   if (VIEW !== "oggi") return;
   CUR_GAMES = games;
@@ -255,23 +258,15 @@ async function renderOggi() {
   if (!games.length) h += `<div class="card mut">Nessuna partita in questa notte.</div>`;
   for (const g of games) {
     const st = g.state === "pre" ? itTime(g.date) : g.state === "in" ? `🔴 ${g.away.score}-${g.home.score} · ${esc(g.detail)}` : `${g.away.score}-${g.home.score} · finale`;
-    const P = forGame(DB && DB.picks, g.id), M = forGame(DB && DB.mine, g.id), S = forGame(DB && DB.shadow, g.id).filter(x => x.reason === "ev"), T = forGame(DB && DB.teamLog, g.id);
-    let b = `<div class="card game"><h2><span>${esc(g.away.abbr)} @ ${esc(g.home.abbr)}</span><span class="tag">${st}</span></h2><div class="mut">${esc(g.away.name)} in casa di ${esc(g.home.name)}</div>`;
-    if (P.length) b += `<h3>Giocate del bot</h3>` + P.map(x => lineItem({ ...x, kind: "player" })).join("");
-    if (M.length) b += `<h3>Le tue quote</h3>` + M.map(x => lineItem(x)).join("");
-    if (T.length) {
-      const byT = {};
-      for (const t of T) (byT[t.abbr] = byT[t.abbr] || []).push(t);
-      b += `<h3>Statistiche di squadra (previsione del bot)</h3><table><tr><th>Squadra</th><th>prev.</th><th>over ≤</th><th>under ≥</th><th>reale</th></tr>` +
-        Object.entries(byT).flatMap(([ab, ts]) => ts.map(t => `<tr><td>${esc(ab)} ${esc(ST[t.stat] || t.stat)}</td><td>${(+t.mu).toFixed(1)}</td><td>${t.lo}</td><td>${t.hi}</td><td>${t.y != null ? t.y : "–"}</td></tr>`)).join("") +
-        `</table><div class="mut" style="margin-top:4px">Gioca over se la linea del tuo book è uguale o più bassa, under se è uguale o più alta; in entrambi i casi a quota almeno 1.85.</div>`;
-    }
-    if (S.length) b += `<details style="margin-top:8px"><summary class="mut">Scartate dal bot per valore troppo basso (${S.length})</summary>${S.map(x => lineItem({ ...x, kind: "player" })).join("")}</details>`;
-    if (!P.length && !M.length && !T.length && tok()) b += `<div class="mut" style="margin-top:6px">Ancora niente dal bot per questa partita.</div>`;
-    if (g.state === "pre") b += `<div style="margin-top:10px"><button class="b sec" data-q="${g.id}">✍️ Inserisci una quota</button></div>`;
+    const P = forGame(DB && DB.picks, g.id), M = forGame(DB && DB.mine, g.id);
+    const nv = M.filter(x => evOf(x) >= MIN_EV).length;
+    let b = `<div class="card game"><h2><span>${esc(g.away.abbr)} @ ${esc(g.home.abbr)}</span><span class="tag">${st}</span></h2>`;
+    if (P.length) b += `<h3>Giocate del bot (sue previsioni, book USA)</h3>` + P.map(x => lineItem({ ...x, kind: "player" })).join("");
+    if (M.length) b += `<details style="margin-top:8px"><summary class="mut">Quote registrate: ${M.length}${nv ? ` · <span class="pos">${nv} con valore</span>` : ""}</summary>${M.map(x => lineItem(x)).join("")}</details>`;
+    if (g.state === "pre") b += `<div style="margin-top:10px"><button class="b sec" data-q="${g.id}">✍️ Registra una quota</button></div>`;
     h += b + `</div>`;
   }
-  el.innerHTML = h; bind();
+  el.innerHTML = h;
   el.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { FORM.game = b.dataset.q; show("invia"); });
 }
 
@@ -304,7 +299,7 @@ function renderInvia() {
     else f = `<div class="row"><label class="f">Chi<select id="fWho">${opt([["team", "Squadra"], ["player", "Giocatore"]], FORM.who || "team")}</select></label>${(FORM.who || "team") === "team" ? teamSel : playerIn}</div><div class="row" style="margin-top:8px">${price()}</div>`;
   }
   const last = LAST_SEND && Date.now() - LAST_SEND.t < 6 * 3600e3 ? LAST_SEND : null;
-  el.innerHTML = `<div class="card"><h2>Componi la quota</h2>
+  el.innerHTML = `<div class="card"><h2>Registra una quota</h2>
     <div class="row"><label class="f grow">Partita<select id="fGame">${games.map(x => `<option value="${x.id}"${x.id === FORM.game ? " selected" : ""}>${esc(x.away.abbr)} @ ${esc(x.home.abbr)} · ${itTime(x.date)}</option>`).join("")}</select></label>
       <label class="f" style="width:96px">Book<input id="fBook" placeholder="snai" style="width:100%" value="${esc(lsGet("book") || "")}"></label></div>
     <div class="seg" style="margin:10px 0">${types.map(([k, l]) => `<button data-t="${k}" class="${FORM.type === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -409,22 +404,26 @@ function renderMie() {
   if (!DB) { el.innerHTML = `<div class="card mut">Carico i dati…</div>`; return; }
   const now = Date.now(), lim = { all: 0, d7: now - 7 * 864e5, d30: now - 30 * 864e5 }[MFILT] || 0;
   const xs = (DB.mine || []).filter(x => new Date(x.date).getTime() >= lim).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
-  const A = agg(xs), V = agg(xs.filter(x => x.ev >= 0)), N = agg(xs.filter(x => x.ev < 0));
+  const isVal = x => evOf(x) >= MIN_EV, isDone = x => x.status !== "pending" && x.profit != null;
+  const A = agg(xs), V = agg(xs.filter(isVal)), L = agg(xs.filter(x => evOf(x) >= 0 && !isVal(x))), N = agg(xs.filter(x => !(evOf(x) >= 0)));
+  const vd = xs.filter(x => isVal(x) && isDone(x)), kStake = vd.reduce((s, x) => s + stakeOf(x), 0), kProf = vd.reduce((s, x) => s + stakeOf(x) * x.profit, 0);
   const byK = {};
   for (const x of xs) { const k = x.kind === "player" ? "Giocatore · " + (ST[x.stat] || x.stat) : (KIND[x.kind] || x.kind) + (x.kind === "ftt" || x.kind === "ftp" ? "" : " · " + (ST[x.stat] || x.stat)); (byK[k] = byK[k] || []).push(x); }
   const byB = {};
   for (const x of xs) { const k = (x.book || "").trim().toLowerCase() || "(nessun book)"; (byB[k] = byB[k] || []).push(x); }
   let h = `<div class="seg" style="margin-bottom:10px">${[["all", "Tutto"], ["d30", "30 giorni"], ["d7", "7 giorni"]].map(([k, l]) => `<button data-f="${k}" class="${MFILT === k ? "on" : ""}">${l}</button>`).join("")}</div>
-  <div class="card"><h2>Bilancio</h2><div class="stats">
-    <div class="stat"><small>Quote</small><b>${A.n}</b><small>${A.pend} in attesa</small></div>
-    <div class="stat"><small>Vinte-perse</small><b>${A.w}-${A.l}</b><small>${A.done ? pct(A.w / A.done) : "–"}</small></div>
-    <div class="stat"><small>Unità (1 a giocata)</small><b class="${A.pr >= 0 ? "pos" : "neg"}">${sgn(A.pr)}</b><small>ROI ${A.done ? sgn(A.roi * 100, 1) + "%" : "–"}</small></div>
+  <div class="card"><h2>Se fossero giocate</h2>
+    <div class="mut" style="margin-bottom:8px">${A.n} quote registrate (${A.pend} in attesa). Simulazione: nessuna è una giocata vera.</div>
+    <div class="stats">
+    <div class="stat"><small>Con valore · 1 unità</small><b class="${V.pr >= 0 ? "pos" : "neg"}">${sgn(V.pr)}</b><small>${V.w}-${V.l} · ROI ${V.done ? sgn(V.roi * 100, 1) + "%" : "–"}</small></div>
+    <div class="stat"><small>Con valore · puntata del bot</small><b class="${kProf >= 0 ? "pos" : "neg"}">${sgn(kProf, 1)}%</b><small>del budget · puntato ${kStake.toFixed(1)}%</small></div>
+    <div class="stat"><small>Tutte · 1 unità</small><b class="${A.pr >= 0 ? "pos" : "neg"}">${sgn(A.pr)}</b><small>${A.w}-${A.l} · ROI ${A.done ? sgn(A.roi * 100, 1) + "%" : "–"}</small></div>
   </div>
-  <h3>Secondo il bot</h3><table>${aggHead}${aggRow("Con valore (EV ≥ 0)", V)}${aggRow("Senza valore", N)}</table>
-  <div class="mut" style="margin-top:6px">Conta come se avessi giocato 1 unità su ogni quota inserita. La riga che conta è "Con valore": se resta positiva nel tempo, il bot ti dà un vantaggio.</div></div>
-  <div class="card"><h2>Per mercato</h2><table>${aggHead}${Object.entries(byK).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(esc(k), agg(v))).join("")}</table></div>
-  <div class="card"><h2>Per book</h2><table>${aggHead}${Object.entries(byB).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(esc(k), agg(v))).join("")}</table></div>
-  <div class="card"><h2>Tutte le quote</h2>`;
+  <h3>Divise dal bot</h3><table>${aggHead}${aggRow("Con valore (EV ≥ 3%)", V)}${aggRow("Valore minimo (0–3%)", L)}${aggRow("Senza valore", N)}</table>
+  <div class="mut" style="margin-top:6px">La riga che conta è "Con valore": se nel tempo resta positiva, il bot vede davvero dove i book italiani sbagliano. Puntata del bot = un quarto di Kelly, al massimo 2% del budget a giocata, solo sulle quote con valore (come per le sue giocate).</div></div>
+  <div class="card"><h2>Per mercato</h2><div class="mut" style="margin-bottom:4px">Tra parentesi le quote registrate; risultati delle sole quote con valore.</div><table>${aggHead}${Object.entries(byK).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(`${esc(k)} <span class="mut">(${v.length})</span>`, agg(v.filter(isVal)))).join("")}</table></div>
+  <div class="card"><h2>Per book</h2><div class="mut" style="margin-bottom:4px">Tra parentesi le quote registrate; risultati delle sole quote con valore.</div><table>${aggHead}${Object.entries(byB).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(`${esc(k)} <span class="mut">(${v.length})</span>`, agg(v.filter(isVal)))).join("")}</table></div>
+  <div class="card"><h2>Tutte le quote registrate</h2>`;
   let lastD = "";
   for (const x of xs) {
     const d = itDay(x.date);
