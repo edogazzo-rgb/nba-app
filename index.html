@@ -103,18 +103,23 @@ const itDay = d => new Date(d).toLocaleDateString("it-IT", { timeZone: "Europe/R
 
 // ---------- labels ----------
 const ST = { PTS: "punti", REB: "rimbalzi", AST: "assist", "3PM": "triple", "3PA": "triple tentate", FGM: "tiri segnati", FGA: "tiri tentati", FTM: "liberi segnati", FTA: "liberi tentati",
-  STL: "rubate", BLK: "stoppate", SB: "rubate+stoppate", TOV: "palle perse", PRA: "p+r+a", PR: "p+r", PA: "p+a", RA: "r+a", FT1: "primo TL" };
+  STL: "rubate", BLK: "stoppate", SB: "rubate+stoppate", TOV: "palle perse", PRA: "p+r+a", PR: "p+r", PA: "p+a", RA: "r+a", FT1: "primo TL",
+  "2PM": "tiri da 2 segnati", "2PA": "tiri da 2 tentati", DD: "doppia doppia", TD: "tripla doppia",
+  PTS1Q: "punti 1 quarto", REB1Q: "rimbalzi 1 quarto", AST1Q: "assist 1 quarto" };
+const YN = s => s === "DD" || s === "TD"; // yes/no markets (no line)
 const KIND = { player: "Giocatore", team: "Squadra", match: "Partita (totale)", "1x2": "1X2", ml: "Testa a testa", ftt: "Primo TL squadra", ftp: "Primo TL giocatore" };
-const PLAYER_ST = ["PTS", "REB", "AST", "3PM", "PRA", "PR", "PA", "RA", "STL", "BLK", "TOV", "3PA", "FTA"];
-// points (team, game total, 1X2): the bot saves them for the study without a valuation (too efficient markets)
-const TEAM_ST = ["AST", "REB", "3PM", "3PA", "FTA", "FTM", "FGA", "FGM", "PTS"];
-const MATCH_ST = ["AST", "REB", "3PM", "PTS"];
+// the bot values the classic stats with its model; points of teams/games, 2-point shots, blocks/steals/turnovers of teams,
+// double/triple double and first quarter are saved for the study without a valuation (and settled with the result)
+const PLAYER_ST = ["PTS", "REB", "AST", "3PM", "3PA", "2PM", "2PA", "FGM", "FGA", "FTM", "FTA", "STL", "BLK", "SB", "TOV", "PRA", "PR", "PA", "RA", "DD", "TD", "PTS1Q", "REB1Q", "AST1Q"];
+const TEAM_ST = ["AST", "REB", "3PM", "3PA", "2PM", "2PA", "FGM", "FGA", "FTM", "FTA", "PTS", "STL", "BLK", "TOV", "PTS1Q", "REB1Q", "AST1Q"];
+const MATCH_ST = TEAM_ST;
 function betText(x) {
   const st = ST[x.stat] || x.stat, ou = x.side === "O" ? "Over" : "Under";
   if (x.kind === "ftt" || x.kind === "ftp") return `${x.name} primo tiro libero`;
   if (x.kind === "ml") return `${x.name} · testa a testa segno ${x.side}`;
   if (x.kind === "1x2") return `${x.name} · 1X2 ${st} segno ${x.side}${x.stat === "PTS" ? " (tempi reg.)" : ""}`;
   if (x.kind === "match") return `${x.name} · partita ${ou} ${x.line} ${st}`;
+  if (YN(x.stat)) return `${x.name} ${st}: ${x.side === "O" ? "sì" : "no"}`;
   return `${x.name} ${ou} ${x.line} ${st}`;
 }
 // the bot's own rules (run.js CFG): value from EV 3%; stake = quarter Kelly, at most 2% of the budget per bet
@@ -304,7 +309,8 @@ function renderInvia() {
     const price = (id = "fPrice", ph = "1.85", lab = "Quota") => `<label class="f">${lab}<input id="${id}" inputmode="decimal" placeholder="${ph}" style="width:80px"></label>`;
     const teamSel = `<label class="f grow">Squadra<select id="fTeam">${opt([[g.away.id, g.away.name], [g.home.id, g.home.name]], FORM.team)}</select></label>`;
     const playerIn = `<label class="f grow">Giocatore<input id="fPlayer" list="plist" placeholder="Scrivi il nome" autocomplete="off"></label><datalist id="plist"></datalist>`;
-    if (FORM.type === "player") f = `<div class="row">${playerIn}</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fStat">${stOpts(PLAYER_ST, FORM.stat)}</select></label>${ou}${line}${price()}</div>`;
+    const yn = `<label class="f">Esito<select id="fSide">${opt([["O", "Sì"], ["U", "No"]], FORM.side)}</select></label>`;
+    if (FORM.type === "player") f = `<div class="row">${playerIn}</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fStat">${stOpts(PLAYER_ST, FORM.stat)}</select></label>${YN(FORM.stat) ? yn : ou + line}${price()}</div>`;
     else if (FORM.type === "team") f = `<div class="row">${teamSel}</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fTStat">${stOpts(TEAM_ST, FORM.tstat)}</select></label>${ou}${line}${price()}</div>`;
     else if (FORM.type === "match") f = `<div class="mut">Totale delle due squadre insieme.</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fMStat">${stOpts(MATCH_ST, FORM.mstat)}</select></label>${ou}${line}${price()}</div>`;
     else if (FORM.type === "ml") f = `<div class="mut">Chi vince la partita, supplementari compresi (salvata per lo studio, non valutata). Scrivi solo le quote che vuoi.</div><div class="row" style="margin-top:8px">${price("f1", "1.60", "1 " + esc(g.home.abbr))}${price("f2", "2.30", "2 " + esc(g.away.abbr))}</div>`;
@@ -330,7 +336,7 @@ function renderInvia() {
   $("#fGame") && ($("#fGame").onchange = e => { FORM.game = e.target.value; saveForm(); renderInvia(); });
   $("#fBook").onchange = e => lsSet("book", e.target.value.trim());
   el.querySelectorAll(".seg button").forEach(b => b.onclick = () => { FORM.type = b.dataset.t; saveForm(); renderInvia(); });
-  const keep = (id, k) => { const x = $(id); if (x) x.onchange = () => { FORM[k] = x.value; saveForm(); if (k === "who") renderInvia(); }; };
+  const keep = (id, k) => { const x = $(id); if (x) x.onchange = () => { const was = FORM[k]; FORM[k] = x.value; saveForm(); if (k === "who" || (k === "stat" && YN(was) !== YN(x.value))) renderInvia(); }; };
   keep("#fSide", "side"); keep("#fStat", "stat"); keep("#fTStat", "tstat"); keep("#fMStat", "mstat"); keep("#fTeam", "team"); keep("#fWho", "who");
   if ($("#fPlayer") && g) Promise.all([roster(g.away.id), roster(g.home.id)]).then(([a, h]) => { const dl = $("#plist"); if (dl) dl.innerHTML = [...a, ...h].sort().map(n => `<option value="${esc(n)}">`).join(""); });
   $("#fAdd") && ($("#fAdd").onclick = () => addLine(g));
@@ -357,6 +363,9 @@ function addLine(g) {
     if (FORM.type === "ft") {
       if ((FORM.who || "team") === "team") out.push(`${tName()} primo tiro libero ${p}${bk}`);
       else { const n = ($("#fPlayer").value || "").trim(); if (!n) return err("Scrivi il giocatore."); out.push(`${n} primo tiro libero ${p}${bk}`); }
+    } else if (FORM.type === "player" && YN(FORM.stat)) {
+      const n = ($("#fPlayer").value || "").trim(); if (!n) return err("Scrivi il giocatore.");
+      out.push(`${n} ${ST[FORM.stat]} ${FORM.side === "O" ? "si" : "no"} ${p}${bk}`);
     } else {
       const L = num("#fLine"); if (L == null || !(L > 0)) return err("Scrivi la linea (es. 25.5).");
       if (Math.abs(L % 1 - 0.5) > 1e-9) return err("La linea deve finire in .5 (con le linee intere il bot non gestisce il rimborso).");
