@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NBA Edge</title>
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NBA Edge">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" id="touchIcon" href="icon.svg">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#15181d;--mut:#667080;--line:#e2e5ea;--acc:#e8743b;--pos:#1f9d55;--neg:#d64545;--chip:#eef0f3;--in:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#181b21;--fg:#e9ecf1;--mut:#97a0ae;--line:#2a2f38;--chip:#232831;--in:#11141a;--pos:#3ccf7a;--neg:#ff6b6b}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#181b21;--fg:#e9ecf1;--mut:#97a0ae;--line:#2a2f38;--chip:#232831;--in:#11141a;--pos:#3ccf7a;--neg:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+header .upd{font-size:12px;color:var(--mut)}
+main{padding:12px 16px calc(84px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 0 8px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 8px}
+.card h3{font-size:14px;margin:10px 0 4px;color:var(--mut);font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:0}
+button.b,select,input,textarea{font:inherit;color:var(--fg);background:var(--in);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+button.b{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.b.sec{background:var(--chip);border-color:var(--line);color:var(--fg);font-weight:500}
+button.b:disabled{opacity:.5}
+button.ic{background:none;border:0;font-size:20px;color:var(--fg);padding:4px}
+input,select{min-width:0}
+textarea{width:100%;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+label.f>input,label.f>select{font-size:15px}
+label.f.grow>select,label.f.grow>input{width:100%}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.seg button{flex:none;border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:20px;padding:6px 10px;font:inherit;font-size:13px}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.it{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-start}
+.it:first-of-type{border-top:0}
+.it .ic0{width:20px;text-align:center;flex:none}
+.it .tx{flex:1;min-width:0}
+.it .r{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.stat{background:var(--chip);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:18px}
+.stat small{color:var(--mut);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;border-top:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;border-top:0}
+.game h2{display:flex;justify-content:space-between;gap:8px}
+.tag{font-size:12px;background:var(--chip);border-radius:6px;padding:2px 6px;color:var(--mut);font-weight:500}
+.msg{font-size:13px;margin-top:8px;white-space:pre-wrap}
+.hide{display:none!important}
+.res{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin-top:8px}
+.res.pos{border-color:var(--pos)} .res.neg{border-color:var(--neg)}
+.res .tx{color:var(--fg)}
+details summary{cursor:pointer}
+ol.help{padding-left:20px;margin:6px 0;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>🏀 NBA Edge</h1><span class="upd" id="upd"></span><button class="ic" id="btnRef" title="Aggiorna" aria-label="Aggiorna">⟳</button><button class="ic" id="btnSet" title="Impostazioni" aria-label="Impostazioni">⚙</button></header>
+<main>
+  <section id="v-oggi"></section>
+  <section id="v-invia" class="hide"></section>
+  <section id="v-mie" class="hide"></section>
+  <section id="v-bot" class="hide"></section>
+  <section id="v-set" class="hide"></section>
+</main>
+<nav id="nav">
+  <button data-v="oggi" class="on"><span>📅</span>Oggi</button>
+  <button data-v="invia"><span>✍️</span>Invia</button>
+  <button data-v="mie"><span>📒</span>Mie quote</button>
+  <button data-v="bot"><span>🤖</span>Bot</button>
+</nav>
+<script>
+"use strict";
+const REPO = "edogazzo-rgb/nba-edge-engine";
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
+const LS = "nbaapp:";
+const $ = s => document.querySelector(s);
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(LS + k); } catch (e) {} };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = x => (x * 100).toFixed(1) + "%";
+const sgn = (x, d = 2) => (x >= 0 ? "+" : "") + x.toFixed(d);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const itTime = d => new Date(d).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
+const itDay = d => new Date(d).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "short" });
+
+// ---------- labels ----------
+const ST = { PTS: "punti", REB: "rimbalzi", AST: "assist", "3PM": "triple", "3PA": "triple tentate", FGM: "tiri segnati", FGA: "tiri tentati", FTM: "liberi segnati", FTA: "liberi tentati",
+  STL: "rubate", BLK: "stoppate", SB: "rubate+stoppate", TOV: "palle perse", PRA: "p+r+a", PR: "p+r", PA: "p+a", RA: "r+a", FT1: "primo TL" };
+const KIND = { player: "Giocatore", team: "Squadra", match: "Partita (totale)", "1x2": "1X2", ftt: "Primo TL squadra", ftp: "Primo TL giocatore" };
+const PLAYER_ST = ["PTS", "REB", "AST", "3PM", "PRA", "PR", "PA", "RA", "STL", "BLK", "TOV", "3PA", "FTA"];
+const TEAM_ST = ["AST", "REB", "3PM", "3PA", "FTA", "FTM", "FGA", "FGM"];
+const MATCH_ST = ["AST", "REB", "3PM"];
+function betText(x) {
+  const st = ST[x.stat] || x.stat, ou = x.side === "O" ? "Over" : "Under";
+  if (x.kind === "ftt" || x.kind === "ftp") return `${x.name} primo tiro libero`;
+  if (x.kind === "1x2") return `${x.name} · 1X2 ${st} segno ${x.side}`;
+  if (x.kind === "match") return `${x.name} · partita ${ou} ${x.line} ${st}`;
+  return `${x.name} ${ou} ${x.line} ${st}`;
+}
+const icon = s => s === "won" ? "✅" : s === "lost" ? "❌" : s === "pending" ? "⏳" : "➖";
+
+// ---------- GitHub ----------
+const tok = () => lsGet("tok");
+const ghH = () => ({ Authorization: "Bearer " + tok(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
+let DB = lsGet("db"), DBAT = lsGet("dbat");
+async function loadDB() {
+  if (!tok()) return { ok: false, msg: "Salva prima la chiave GitHub in ⚙ Impostazioni." };
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/data/picks.json?ref=main&t=${Date.now()}`,
+      { headers: { ...ghH(), Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+    if (r.status === 401) return { ok: false, msg: "Chiave non valida o scaduta: creane una nuova in ⚙." };
+    if (r.status === 403 || r.status === 404) return { ok: false, msg: "La chiave non può leggere i dati: aggiungi il permesso Contents: Read-only (vedi ⚙)." };
+    if (!r.ok) return { ok: false, msg: "GitHub ha risposto " + r.status };
+    DB = await r.json(); DBAT = Date.now();
+    lsSet("db", DB); lsSet("dbat", DBAT);
+    return { ok: true };
+  } catch (e) { return { ok: false, msg: "Errore di rete: uso i dati salvati." }; }
+}
+async function busyRuns() {
+  let n = 0;
+  for (const s of ["queued", "pending", "waiting"]) {
+    try { const q = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/nba.yml/runs?status=${s}&per_page=1`, { headers: ghH(), cache: "no-store" }); if (q.ok) n += (await q.json()).total_count || 0; } catch (e) {}
+  }
+  return n;
+}
+async function dispatchQuotes(text, say) {
+  if (!tok()) return { ok: false, msg: "Salva prima la chiave GitHub in ⚙ Impostazioni." };
+  try {
+    // GitHub keeps only ONE run waiting in line: a new request would cancel the one already waiting (and its quotes)
+    for (let i = 0; i < 40; i++) {
+      if (!(await busyRuns())) break;
+      say(`Il bot è occupato con un invio precedente: aspetto il mio turno… (${(i + 1) * 8}s)`);
+      await sleep(8000);
+    }
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/nba.yml/dispatches`, { method: "POST", headers: ghH(),
+      body: JSON.stringify({ ref: "main", inputs: { mode: "quotes", dry_run: "0", quotes: text.slice(0, 20000) } }) });
+    if (r.status === 204) return { ok: true };
+    if (r.status === 401) return { ok: false, msg: "Chiave non valida o scaduta: creane una nuova in ⚙." };
+    if (r.status === 403 || r.status === 404) return { ok: false, msg: "La chiave non ha il permesso Actions: Read and write (vedi ⚙)." };
+    return { ok: false, msg: "GitHub ha risposto " + r.status + ": riprova tra poco." };
+  } catch (e) { return { ok: false, msg: "Errore di rete: controlla la connessione e riprova." }; }
+}
+// wait until the runs started after t0 are finished (ours, plus any scheduled one that slipped in)
+async function waitRuns(t0, say) {
+  for (let i = 0; i < 45; i++) {
+    await sleep(8000);
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/nba.yml/runs?per_page=10`, { headers: ghH(), cache: "no-store" });
+      if (!r.ok) continue;
+      const mine = ((await r.json()).workflow_runs || []).filter(x => new Date(x.created_at).getTime() >= t0 - 15000);
+      if (mine.length && mine.every(x => x.status === "completed")) return mine.some(x => x.conclusion === "success");
+      say(`Il bot sta valutando le quote… (${(i + 1) * 8}s)`);
+    } catch (e) {}
+  }
+  return null;
+}
+
+// ---------- ESPN ----------
+// US Eastern date of the NBA night: before 3:00 ET it is still the previous night
+function nightDate(off) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day, 12));
+  if (+p.hour % 24 < 3) d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCDate(d.getUTCDate() + off);
+  return d.toISOString().slice(0, 10);
+}
+const SB = {};
+async function loadGames(day) {
+  if (SB[day] && Date.now() - SB[day].at < 60e3) return SB[day].games;
+  try {
+    const j = await (await fetch(`${ESPN}/scoreboard?dates=${day.replace(/-/g, "")}`, { cache: "no-store" })).json();
+    const games = (j.events || []).map(e => {
+      const c = e.competitions[0], side = h => c.competitors.find(x => x.homeAway === h);
+      const H = side("home"), A = side("away");
+      return { id: e.id, date: e.date, state: e.status.type.state, detail: e.status.type.shortDetail,
+        home: { id: H.team.id, abbr: H.team.abbreviation, name: H.team.displayName, score: H.score },
+        away: { id: A.team.id, abbr: A.team.abbreviation, name: A.team.displayName, score: A.score } };
+    });
+    SB[day] = { at: Date.now(), games };
+    lsSet("sb:" + day, games);
+    return games;
+  } catch (e) { return lsGet("sb:" + day) || []; }
+}
+const ROST = {};
+async function roster(tid) {
+  if (ROST[tid]) return ROST[tid];
+  try {
+    const j = await (await fetch(`${ESPN}/teams/${tid}/roster`)).json();
+    ROST[tid] = (j.athletes || []).flatMap(a => a.items ? a.items : [a]).map(a => a.displayName).filter(Boolean);
+  } catch (e) { ROST[tid] = []; }
+  return ROST[tid];
+}
+
+// ---------- views ----------
+let VIEW = "oggi", DAYOFF = 0, CUR_GAMES = [];
+function show(v) {
+  VIEW = v;
+  for (const s of ["oggi", "invia", "mie", "bot", "set"]) $("#v-" + s).classList.toggle("hide", s !== v);
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  render();
+  window.scrollTo(0, 0);
+}
+function render() {
+  $("#upd").textContent = DBAT ? "dati " + itTime(DBAT) : "";
+  if (VIEW === "oggi") renderOggi();
+  else if (VIEW === "invia") renderInvia();
+  else if (VIEW === "mie") renderMie();
+  else if (VIEW === "bot") renderBot();
+  else renderSet();
+}
+function needTok(el) {
+  if (tok()) return false;
+  el.innerHTML = `<div class="card"><h2>Benvenuto 👋</h2><p class="mut">Per leggere i dati del bot e mandargli le quote serve la tua chiave GitHub. Si inserisce una volta sola e resta solo su questo telefono.</p>
+    <button class="b" onclick="show('set')">Vai alle impostazioni</button></div>`;
+  return true;
+}
+const forGame = (arr, id) => (arr || []).filter(x => x.espnId === id);
+function lineItem(x, extra) {
+  const ev = x.ev != null ? `<span class="${x.ev >= 0 ? "pos" : "neg"}">EV ${sgn(x.ev * 100, 1)}%</span>` : "";
+  const res = x.status && x.status !== "pending" ? ` · esito ${esc(x.result)}` : "";
+  const pr = x.profit != null && x.status !== "pending" ? `<div class="${x.profit >= 0 ? "pos" : "neg"}">${sgn(x.profit)}</div>` : "";
+  return `<div class="it"><div class="ic0">${icon(x.status)}</div><div class="tx">${esc(betText(x))}<div class="mut">@ ${(+x.price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}${x.p != null ? " · prob. " + pct(x.p) : x.pm != null ? " · modello " + pct(x.pm) : ""}${res}${extra || ""}</div></div><div class="r">${ev}${pr}</div></div>`;
+}
+async function renderOggi() {
+  const el = $("#v-oggi");
+  const day = nightDate(DAYOFF);
+  const head = `<div class="row" style="margin-bottom:10px"><button class="b sec" id="dPrev">◀</button><div class="grow" style="text-align:center"><b>Notte del ${new Date(day + "T12:00:00Z").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</b><div class="mut">orari italiani</div></div><button class="b sec" id="dNext">▶</button></div>`;
+  el.innerHTML = head + `<div class="mut">Carico le partite…</div>`;
+  const bind = () => { $("#dPrev").onclick = () => { DAYOFF--; renderOggi(); }; $("#dNext").onclick = () => { DAYOFF++; renderOggi(); }; };
+  bind();
+  const games = await loadGames(day);
+  if (VIEW !== "oggi") return;
+  CUR_GAMES = games;
+  let h = head;
+  if (!tok()) h += `<div class="card mut">Inserisci la chiave GitHub in ⚙ per vedere giocate e quote del bot.</div>`;
+  if (!games.length) h += `<div class="card mut">Nessuna partita in questa notte.</div>`;
+  for (const g of games) {
+    const st = g.state === "pre" ? itTime(g.date) : g.state === "in" ? `🔴 ${g.away.score}-${g.home.score} · ${esc(g.detail)}` : `${g.away.score}-${g.home.score} · finale`;
+    const P = forGame(DB && DB.picks, g.id), M = forGame(DB && DB.mine, g.id), S = forGame(DB && DB.shadow, g.id).filter(x => x.reason === "ev"), T = forGame(DB && DB.teamLog, g.id);
+    let b = `<div class="card game"><h2><span>${esc(g.away.abbr)} @ ${esc(g.home.abbr)}</span><span class="tag">${st}</span></h2><div class="mut">${esc(g.away.name)} in casa di ${esc(g.home.name)}</div>`;
+    if (P.length) b += `<h3>Giocate del bot</h3>` + P.map(x => lineItem({ ...x, kind: "player" })).join("");
+    if (M.length) b += `<h3>Le tue quote</h3>` + M.map(x => lineItem(x)).join("");
+    if (T.length) {
+      const byT = {};
+      for (const t of T) (byT[t.abbr] = byT[t.abbr] || []).push(t);
+      b += `<h3>Statistiche di squadra (previsione del bot)</h3><table><tr><th>Squadra</th><th>prev.</th><th>over ≤</th><th>under ≥</th><th>reale</th></tr>` +
+        Object.entries(byT).flatMap(([ab, ts]) => ts.map(t => `<tr><td>${esc(ab)} ${esc(ST[t.stat] || t.stat)}</td><td>${(+t.mu).toFixed(1)}</td><td>${t.lo}</td><td>${t.hi}</td><td>${t.y != null ? t.y : "–"}</td></tr>`)).join("") +
+        `</table><div class="mut" style="margin-top:4px">Gioca over se la linea del tuo book è uguale o più bassa, under se è uguale o più alta; in entrambi i casi a quota almeno 1.85.</div>`;
+    }
+    if (S.length) b += `<details style="margin-top:8px"><summary class="mut">Scartate dal bot per valore troppo basso (${S.length})</summary>${S.map(x => lineItem({ ...x, kind: "player" })).join("")}</details>`;
+    if (!P.length && !M.length && !T.length && tok()) b += `<div class="mut" style="margin-top:6px">Ancora niente dal bot per questa partita.</div>`;
+    if (g.state === "pre") b += `<div style="margin-top:10px"><button class="b sec" data-q="${g.id}">✍️ Inserisci una quota</button></div>`;
+    h += b + `</div>`;
+  }
+  el.innerHTML = h; bind();
+  el.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { FORM.game = b.dataset.q; show("invia"); });
+}
+
+// ---------- send ----------
+const FORM = lsGet("form") || { type: "player", side: "O", stat: "PTS", tstat: "AST", mstat: "AST" };
+let SENDING = false, LAST_SEND = lsGet("lastSend");
+function renderInvia() {
+  const el = $("#v-invia");
+  if (needTok(el)) return;
+  const day = nightDate(0), all = (SB[day] && SB[day].games) || lsGet("sb:" + day);
+  if (!all) { el.innerHTML = `<div class="card mut">Carico le partite…</div>`; loadGames(day).then(() => { if (VIEW === "invia") renderInvia(); }); return; }
+  const games = all.filter(g => g.state === "pre");
+  if (!games.find(g => g.id === FORM.game)) FORM.game = games[0] && games[0].id;
+  const g = games.find(x => x.id === FORM.game);
+  const types = [["player", "Giocatore"], ["team", "Squadra"], ["match", "Partita"], ["1x2", "1X2"], ["ft", "Primo TL"]];
+  const opt = (arr, v) => arr.map(([k, l]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const stOpts = (list, v) => opt(list.map(s => [s, ST[s]]), v);
+  let f = "";
+  if (!g) f = `<div class="mut">Nessuna partita da giocare in questa notte. Puoi sempre scrivere la quota a mano qui sotto.</div>`;
+  else {
+    const ou = `<label class="f">Tipo<select id="fSide">${opt([["O", "Over"], ["U", "Under"]], FORM.side)}</select></label>`;
+    const line = `<label class="f">Linea<input id="fLine" inputmode="decimal" placeholder="25.5" style="width:80px"></label>`;
+    const price = (id = "fPrice", ph = "1.85", lab = "Quota") => `<label class="f">${lab}<input id="${id}" inputmode="decimal" placeholder="${ph}" style="width:80px"></label>`;
+    const teamSel = `<label class="f grow">Squadra<select id="fTeam">${opt([[g.away.id, g.away.name], [g.home.id, g.home.name]], FORM.team)}</select></label>`;
+    const playerIn = `<label class="f grow">Giocatore<input id="fPlayer" list="plist" placeholder="Scrivi il nome" autocomplete="off"></label><datalist id="plist"></datalist>`;
+    if (FORM.type === "player") f = `<div class="row">${playerIn}</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fStat">${stOpts(PLAYER_ST, FORM.stat)}</select></label>${ou}${line}${price()}</div>`;
+    else if (FORM.type === "team") f = `<div class="row">${teamSel}</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fTStat">${stOpts(TEAM_ST, FORM.tstat)}</select></label>${ou}${line}${price()}</div>`;
+    else if (FORM.type === "match") f = `<div class="mut">Totale delle due squadre insieme.</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fMStat">${stOpts(MATCH_ST, FORM.mstat)}</select></label>${ou}${line}${price()}</div>`;
+    else if (FORM.type === "1x2") f = `<div class="mut">Chi ne fa di più: 1 = ${esc(g.home.abbr)} (casa), X = stesso numero, 2 = ${esc(g.away.abbr)} (trasferta). Scrivi solo le quote che vuoi.</div><div class="row" style="margin-top:8px"><label class="f">Statistica<select id="fMStat">${stOpts(MATCH_ST, FORM.mstat)}</select></label>${price("f1", "1.85", "1 " + esc(g.home.abbr))}${price("fX", "9.00", "X")}${price("f2", "1.95", "2 " + esc(g.away.abbr))}</div>`;
+    else f = `<div class="row"><label class="f">Chi<select id="fWho">${opt([["team", "Squadra"], ["player", "Giocatore"]], FORM.who || "team")}</select></label>${(FORM.who || "team") === "team" ? teamSel : playerIn}</div><div class="row" style="margin-top:8px">${price()}</div>`;
+  }
+  const last = LAST_SEND && Date.now() - LAST_SEND.t < 6 * 3600e3 ? LAST_SEND : null;
+  el.innerHTML = `<div class="card"><h2>Componi la quota</h2>
+    <div class="row"><label class="f grow">Partita<select id="fGame">${games.map(x => `<option value="${x.id}"${x.id === FORM.game ? " selected" : ""}>${esc(x.away.abbr)} @ ${esc(x.home.abbr)} · ${itTime(x.date)}</option>`).join("")}</select></label>
+      <label class="f" style="width:96px">Book<input id="fBook" placeholder="snai" style="width:100%" value="${esc(lsGet("book") || "")}"></label></div>
+    <div class="seg" style="margin:10px 0">${types.map(([k, l]) => `<button data-t="${k}" class="${FORM.type === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${f}
+    ${g ? `<div style="margin-top:10px"><button class="b sec" id="fAdd">＋ Aggiungi alla lista</button> <span class="mut" id="fErr"></span></div>` : ""}
+  </div>
+  <div class="card"><h2>Da inviare</h2>
+    <div class="mut" style="margin-bottom:6px">Una giocata per riga, come su Telegram. Puoi anche scriverle a mano.</div>
+    <textarea id="qText" rows="5" placeholder="Brunson over 25.5 punti 1.95 snai">${esc(lsGet("draft") || "")}</textarea>
+    <div class="row" style="margin-top:8px"><button class="b" id="qSend"${SENDING ? " disabled" : ""}>Invia al bot</button><button class="b sec" id="qClr">Svuota</button></div>
+    <div class="msg mut" id="qSt"></div>
+  </div>
+  <div id="qRes">${last ? resultsHtml(last) : ""}</div>`;
+  // events
+  $("#fGame") && ($("#fGame").onchange = e => { FORM.game = e.target.value; saveForm(); renderInvia(); });
+  $("#fBook").onchange = e => lsSet("book", e.target.value.trim());
+  el.querySelectorAll(".seg button").forEach(b => b.onclick = () => { FORM.type = b.dataset.t; saveForm(); renderInvia(); });
+  const keep = (id, k) => { const x = $(id); if (x) x.onchange = () => { FORM[k] = x.value; saveForm(); if (k === "who") renderInvia(); }; };
+  keep("#fSide", "side"); keep("#fStat", "stat"); keep("#fTStat", "tstat"); keep("#fMStat", "mstat"); keep("#fTeam", "team"); keep("#fWho", "who");
+  if ($("#fPlayer") && g) Promise.all([roster(g.away.id), roster(g.home.id)]).then(([a, h]) => { const dl = $("#plist"); if (dl) dl.innerHTML = [...a, ...h].sort().map(n => `<option value="${esc(n)}">`).join(""); });
+  $("#fAdd") && ($("#fAdd").onclick = () => addLine(g));
+  $("#qText").oninput = e => lsSet("draft", e.target.value);
+  $("#qClr").onclick = () => { $("#qText").value = ""; lsSet("draft", ""); };
+  $("#qSend").onclick = sendNow;
+}
+function saveForm() { lsSet("form", FORM); }
+function addLine(g) {
+  const err = m => { $("#fErr").textContent = m; };
+  const num = id => { const v = ($(id) && $(id).value || "").trim().replace(",", "."); return v ? parseFloat(v) : null; };
+  const book = ($("#fBook").value || "").trim(), bk = book ? " " + book : "";
+  const okPrice = p => p != null && p > 1 && p < 1000;
+  const out = [];
+  const tName = () => { const t = $("#fTeam").value; return t === g.home.id ? g.home.name : g.away.name; };
+  if (FORM.type === "1x2") {
+    for (const [id, w] of [["#f1", "casa"], ["#fX", "pari"], ["#f2", "ospite"]]) { const p = num(id); if (p != null) { if (!okPrice(p)) return err("Quota non valida."); out.push(`${g.home.name} 1x2 ${ST[FORM.mstat]} ${w} ${p}${bk}`); } }
+    if (!out.length) return err("Scrivi almeno una quota.");
+  } else {
+    const p = num("#fPrice"); if (!okPrice(p)) return err("Scrivi una quota valida (es. 1.85).");
+    if (FORM.type === "ft") {
+      if ((FORM.who || "team") === "team") out.push(`${tName()} primo tiro libero ${p}${bk}`);
+      else { const n = ($("#fPlayer").value || "").trim(); if (!n) return err("Scrivi il giocatore."); out.push(`${n} primo tiro libero ${p}${bk}`); }
+    } else {
+      const L = num("#fLine"); if (L == null || !(L > 0)) return err("Scrivi la linea (es. 25.5).");
+      if (Math.abs(L % 1 - 0.5) > 1e-9) return err("La linea deve finire in .5 (con le linee intere il bot non gestisce il rimborso).");
+      const ou = FORM.side === "O" ? "over" : "under";
+      if (FORM.type === "player") { const n = ($("#fPlayer").value || "").trim(); if (!n) return err("Scrivi il giocatore."); out.push(`${n} ${ou} ${L} ${ST[FORM.stat]} ${p}${bk}`); }
+      else if (FORM.type === "team") out.push(`${tName()} squadra ${ou} ${L} ${ST[FORM.tstat]} ${p}${bk}`);
+      else out.push(`${g.home.name} partita ${ou} ${L} ${ST[FORM.mstat]} ${p}${bk}`);
+    }
+  }
+  const ta = $("#qText"), cur = ta.value.split("\n").map(s => s.trim()).filter(Boolean);
+  ta.value = [...cur, ...out.filter(l => !cur.includes(l))].join("\n"); lsSet("draft", ta.value);
+  err("Aggiunta ✔");
+  for (const id of ["#fPrice", "#fLine", "#f1", "#fX", "#f2"]) if ($(id)) $(id).value = "";
+}
+async function sendNow() {
+  const text = $("#qText").value.trim();
+  const say = m => { const s = $("#qSt"); if (s) s.textContent = m; };
+  if (!text) return say("Aggiungi almeno una quota.");
+  SENDING = true; $("#qSend").disabled = true; say("Invio…");
+  const t0 = Date.now();
+  const r = await dispatchQuotes(text, say);
+  if (!r.ok) { SENDING = false; if ($("#qSend")) $("#qSend").disabled = false; return say(r.msg); }
+  const n = text.split("\n").filter(s => s.trim()).length;
+  $("#qText").value = ""; lsSet("draft", "");
+  say(`Inviate ${n} quote ✔ Il bot le sta valutando (circa un minuto); la risposta arriva anche su Telegram.`);
+  const ok = await waitRuns(t0, say);
+  await loadDB();
+  LAST_SEND = { t: t0, lines: text.split("\n").filter(s => s.trim()) }; lsSet("lastSend", LAST_SEND);
+  SENDING = false;
+  if (VIEW === "invia") {
+    if ($("#qSend")) $("#qSend").disabled = false;
+    say(ok === false ? "Il bot ha avuto un errore: guarda il messaggio su Telegram o riprova." : ok == null ? "Il bot ci sta mettendo molto: la risposta arriverà su Telegram." : "Fatto ✔");
+    $("#qRes").innerHTML = resultsHtml(LAST_SEND);
+  }
+  $("#upd").textContent = DBAT ? "dati " + itTime(DBAT) : "";
+}
+function resultsHtml(L) {
+  const xs = ((DB && DB.mine) || []).filter(x => new Date((x.last && x.last.at) || x.at).getTime() >= L.t - 60e3);
+  if (!xs.length) return `<div class="card"><h2>Ultimo invio (${itTime(L.t)})</h2><div class="mut">Non vedo ancora le quote registrate: tocca ⟳ tra poco, oppure guarda la risposta su Telegram (le righe che il bot non capisce sono spiegate lì).</div></div>`;
+  return `<div class="card"><h2>Risposta del bot (${itTime(L.t)})</h2>` + xs.map(x => {
+    const p = x.last && x.last.p != null ? x.last.p : x.p, ev = x.last && x.last.ev != null ? x.last.ev : x.ev, price = x.last ? x.last.price : x.price;
+    const minQ = p > 0 ? 1 / p : null;
+    return `<div class="res ${ev >= 0 ? "pos" : "neg"}"><div class="tx"><b>${esc(betText(x))}</b> @ ${(+price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}</div>
+      <div class="mut">prob. ${pct(p)} · <span class="${ev >= 0 ? "pos" : "neg"}">EV ${sgn(ev * 100, 1)}%</span>${minQ ? " · quota giusta " + minQ.toFixed(2) : ""}</div>
+      <div>${ev >= 0.03 ? "✅ Ha valore" : ev >= 0 ? "🟡 Valore minimo" : "⛔ Senza valore"}</div></div>`;
+  }).join("") + `<div class="mut" style="margin-top:8px">Le righe che il bot non ha capito non compaiono qui: il motivo è nel messaggio su Telegram.</div></div>`;
+}
+
+// ---------- my quotes ----------
+let MFILT = lsGet("mfilt") || "all";
+function agg(xs) {
+  const done = xs.filter(x => x.status === "won" || x.status === "lost" || x.status === "push" || x.status === "void");
+  const w = done.filter(x => x.status === "won").length, l = done.filter(x => x.status === "lost").length, pr = done.reduce((s, x) => s + (x.profit || 0), 0);
+  return { n: xs.length, done: done.length, w, l, pend: xs.length - done.length, pr, roi: done.length ? pr / done.length : 0 };
+}
+const aggRow = (lab, a) => `<tr><td>${lab}</td><td>${a.done}</td><td>${a.w}-${a.l}</td><td class="${a.pr >= 0 ? "pos" : "neg"}">${sgn(a.pr)}</td><td class="${a.roi >= 0 ? "pos" : "neg"}">${a.done ? sgn(a.roi * 100, 0) + "%" : "–"}</td></tr>`;
+const aggHead = `<tr><th></th><th>chiuse</th><th>V-P</th><th>unità</th><th>ROI</th></tr>`;
+function renderMie() {
+  const el = $("#v-mie");
+  if (needTok(el)) return;
+  if (!DB) { el.innerHTML = `<div class="card mut">Carico i dati…</div>`; return; }
+  const now = Date.now(), lim = { all: 0, d7: now - 7 * 864e5, d30: now - 30 * 864e5 }[MFILT] || 0;
+  const xs = (DB.mine || []).filter(x => new Date(x.date).getTime() >= lim).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
+  const A = agg(xs), V = agg(xs.filter(x => x.ev >= 0)), N = agg(xs.filter(x => x.ev < 0));
+  const byK = {};
+  for (const x of xs) { const k = x.kind === "player" ? "Giocatore · " + (ST[x.stat] || x.stat) : (KIND[x.kind] || x.kind) + (x.kind === "ftt" || x.kind === "ftp" ? "" : " · " + (ST[x.stat] || x.stat)); (byK[k] = byK[k] || []).push(x); }
+  const byB = {};
+  for (const x of xs) { const k = (x.book || "").trim().toLowerCase() || "(nessun book)"; (byB[k] = byB[k] || []).push(x); }
+  let h = `<div class="seg" style="margin-bottom:10px">${[["all", "Tutto"], ["d30", "30 giorni"], ["d7", "7 giorni"]].map(([k, l]) => `<button data-f="${k}" class="${MFILT === k ? "on" : ""}">${l}</button>`).join("")}</div>
+  <div class="card"><h2>Bilancio</h2><div class="stats">
+    <div class="stat"><small>Quote</small><b>${A.n}</b><small>${A.pend} in attesa</small></div>
+    <div class="stat"><small>Vinte-perse</small><b>${A.w}-${A.l}</b><small>${A.done ? pct(A.w / A.done) : "–"}</small></div>
+    <div class="stat"><small>Unità (1 a giocata)</small><b class="${A.pr >= 0 ? "pos" : "neg"}">${sgn(A.pr)}</b><small>ROI ${A.done ? sgn(A.roi * 100, 1) + "%" : "–"}</small></div>
+  </div>
+  <h3>Secondo il bot</h3><table>${aggHead}${aggRow("Con valore (EV ≥ 0)", V)}${aggRow("Senza valore", N)}</table>
+  <div class="mut" style="margin-top:6px">Conta come se avessi giocato 1 unità su ogni quota inserita. La riga che conta è "Con valore": se resta positiva nel tempo, il bot ti dà un vantaggio.</div></div>
+  <div class="card"><h2>Per mercato</h2><table>${aggHead}${Object.entries(byK).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(esc(k), agg(v))).join("")}</table></div>
+  <div class="card"><h2>Per book</h2><table>${aggHead}${Object.entries(byB).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => aggRow(esc(k), agg(v))).join("")}</table></div>
+  <div class="card"><h2>Tutte le quote</h2>`;
+  let lastD = "";
+  for (const x of xs) {
+    const d = itDay(x.date);
+    if (d !== lastD) { h += `<h3>${esc(d)}</h3>`; lastD = d; }
+    h += lineItem(x);
+  }
+  if (!xs.length) h += `<div class="mut">Nessuna quota in questo periodo.</div>`;
+  el.innerHTML = h + `</div>`;
+  el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MFILT = b.dataset.f; lsSet("mfilt", MFILT); renderMie(); });
+}
+
+// ---------- bot ----------
+function renderBot() {
+  const el = $("#v-bot");
+  if (needTok(el)) return;
+  if (!DB) { el.innerHTML = `<div class="card mut">Carico i dati…</div>`; return; }
+  const P = (DB.picks || []).slice().sort((a, b) => b.date.localeCompare(a.date)), A = agg(P);
+  const SH = DB.shadow || [], R = { ev: "Valore sotto la soglia", under: "Under", limiti: "Fuori dai limiti" };
+  const TL = (DB.teamLog || []).filter(t => t.y != null);
+  const mae = TL.length ? TL.reduce((s, t) => s + Math.abs(t.y - t.mu), 0) / TL.length : null;
+  const inside = TL.length ? TL.filter(t => t.y >= t.mu - t.sd && t.y <= t.mu + t.sd).length / TL.length : null;
+  let h = `<div class="card"><h2>Giocate ufficiali del bot</h2><div class="mut" style="margin-bottom:8px">Contro i book USA, in prova (senza soldi veri). 1 unità a giocata.</div><div class="stats">
+    <div class="stat"><small>Giocate</small><b>${A.n}</b><small>${A.pend} in attesa</small></div>
+    <div class="stat"><small>Vinte-perse</small><b>${A.w}-${A.l}</b><small>${A.done ? pct(A.w / A.done) : "–"}</small></div>
+    <div class="stat"><small>Unità</small><b class="${A.pr >= 0 ? "pos" : "neg"}">${sgn(A.pr)}</b><small>ROI ${A.done ? sgn(A.roi * 100, 1) + "%" : "–"}</small></div></div></div>
+  <div class="card"><h2>Scartate (per confronto)</h2><table>${aggHead}${Object.entries(R).map(([k, l]) => aggRow(l, agg(SH.filter(x => x.reason === k)))).join("")}</table>
+    <div class="mut" style="margin-top:6px">Se le scartate vanno meglio delle ufficiali, i filtri del bot vanno rivisti.</div></div>
+  <div class="card"><h2>Statistiche di squadra</h2>${TL.length ? `<div class="mut">${TL.length} previsioni chiuse · errore medio ${mae.toFixed(1)} · ${pct(inside)} dentro ±1 deviazione (atteso ~68%)</div>` : `<div class="mut">Nessuna previsione chiusa.</div>`}</div>
+  <div class="card"><h2>Storico giocate</h2>`;
+  let lastD = "";
+  for (const x of P) { const d = itDay(x.date); if (d !== lastD) { h += `<h3>${esc(d)} · ${esc(x.game || "")}</h3>`; lastD = d; } h += lineItem({ ...x, kind: "player" }, x.game ? "" : ""); }
+  if (!P.length) h += `<div class="mut">Nessuna giocata.</div>`;
+  el.innerHTML = h + `</div>`;
+}
+
+// ---------- settings ----------
+function renderSet() {
+  const el = $("#v-set"), has = !!tok();
+  el.innerHTML = `<div class="card"><h2>Chiave GitHub</h2>
+    <div class="mut">${has ? "Chiave salvata ✔ (solo su questo telefono, mandata solo a GitHub)" : "Nessuna chiave salvata."}</div>
+    <div class="row" style="margin-top:8px"><input id="sTok" type="password" class="grow" placeholder="github_pat_..." autocomplete="off"><button class="b" id="sSave">Salva</button></div>
+    ${has ? `<div style="margin-top:8px"><button class="b sec" id="sDel">Cancella chiave</button></div>` : ""}
+    <div class="msg mut" id="sMsg"></div>
+    <details style="margin-top:10px"><summary class="mut">Che chiave serve e come crearla</summary>
+      <ol class="help">
+        <li>Su GitHub: foto profilo → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b>.</li>
+        <li>Puoi modificare la chiave che usi già nella pagina del PC (<b>Edit</b>) oppure crearne una nuova (<b>Generate new token</b>).</li>
+        <li><b>Repository access</b>: Only select repositories → <b>nba-edge-engine</b>.</li>
+        <li><b>Permissions → Repository permissions</b>: <b>Actions: Read and write</b> (per mandare le quote) e <b>Contents: Read-only</b> (per leggere giocate e bilancio).</li>
+        <li>Salva, copia la chiave e incollala qui sopra.</li>
+      </ol></details></div>
+    <div class="card"><h2>Installa sul telefono</h2><div class="mut">iPhone (Safari): tasto Condividi → <b>Aggiungi alla schermata Home</b>.<br>Android (Chrome): menu ⋮ → <b>Installa app</b> o <b>Aggiungi a schermata Home</b>.</div></div>
+    <div class="card"><h2>Dati</h2><div class="mut">${DB ? `Ultimo aggiornamento ${itDay(DBAT)} ${itTime(DBAT)} · ${(DB.mine || []).length} tue quote · ${(DB.picks || []).length} giocate del bot` : "Nessun dato scaricato."}</div>
+      <div style="margin-top:8px"><button class="b sec" id="sClr">Cancella i dati salvati sul telefono</button></div></div>
+    <div style="text-align:center;margin-top:4px"><button class="b sec" onclick="show('oggi')">← Torna all'app</button></div>`;
+  $("#sSave").onclick = async () => {
+    const v = $("#sTok").value.trim(); if (!v) return;
+    lsSet("tok", v); $("#sTok").value = ""; $("#sMsg").textContent = "Provo la chiave…";
+    const r = await loadDB();
+    $("#sMsg").textContent = r.ok ? "Chiave salvata e funzionante ✔" : "Chiave salvata, ma: " + r.msg;
+    if (r.ok) setTimeout(() => show("oggi"), 800);
+  };
+  $("#sDel") && ($("#sDel").onclick = () => { lsDel("tok"); renderSet(); });
+  $("#sClr").onclick = () => { if (!confirm("Cancellare i dati salvati (la chiave resta)?")) return; for (const k of ["db", "dbat", "lastSend", "draft"]) lsDel(k); DB = null; DBAT = null; LAST_SEND = null; renderSet(); };
+}
+
+// ---------- start ----------
+async function refresh() {
+  $("#btnRef").disabled = true; $("#upd").textContent = "aggiorno…";
+  delete SB[nightDate(DAYOFF)];
+  const r = tok() ? await loadDB() : { ok: true };
+  $("#btnRef").disabled = false;
+  render();
+  if (!r.ok) { $("#upd").textContent = "⚠ dati non aggiornati"; if (VIEW !== "set") toast(r.msg); }
+}
+function toast(m) {
+  const d = document.createElement("div");
+  d.textContent = m;
+  d.style.cssText = "position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--fg);color:var(--bg);padding:10px 12px;border-radius:10px;font-size:13px;z-index:9";
+  document.body.appendChild(d); setTimeout(() => d.remove(), 5000);
+}
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.v));
+$("#btnSet").onclick = () => show("set");
+$("#btnRef").onclick = refresh;
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !SENDING && Date.now() - (DBAT || 0) > 10 * 60e3) refresh(); });
+// PNG icon for iPhone home screen (iOS ignores SVG icons)
+try {
+  const c = document.createElement("canvas"); c.width = c.height = 180; const x = c.getContext("2d");
+  x.fillStyle = "#0f1115"; x.fillRect(0, 0, 180, 180);
+  x.fillStyle = "#e8743b"; x.beginPath(); x.arc(90, 90, 56, 0, 7); x.fill();
+  x.strokeStyle = "#0f1115"; x.lineWidth = 5; x.beginPath(); x.arc(90, 90, 56, 0, 7); x.moveTo(34, 90); x.lineTo(146, 90); x.moveTo(90, 34); x.lineTo(90, 146);
+  x.moveTo(51, 51); x.quadraticCurveTo(73, 90, 51, 129); x.moveTo(129, 51); x.quadraticCurveTo(107, 90, 129, 129); x.stroke();
+  $("#touchIcon").href = c.toDataURL("image/png");
+} catch (e) {}
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+(async () => { render(); if (tok()) await refresh(); })();
+</script>
+</body>
+</html>
