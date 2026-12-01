@@ -111,8 +111,8 @@ const KIND = { player: "Giocatore", team: "Squadra", match: "Partita (totale)", 
 // the bot values the classic stats with its model; points of teams/games, 2-point shots, blocks/steals/turnovers of teams,
 // double/triple double and first quarter are saved for the study without a valuation (and settled with the result)
 const PLAYER_ST = ["PTS", "REB", "AST", "3PM", "3PA", "2PM", "2PA", "FGM", "FGA", "FTM", "FTA", "STL", "BLK", "SB", "TOV", "PRA", "PR", "PA", "RA", "DD", "TD", "PTS1Q", "REB1Q", "AST1Q"];
-const TEAM_ST = ["AST", "REB", "3PM", "3PA", "2PM", "2PA", "FGM", "FGA", "FTM", "FTA", "PTS", "STL", "BLK", "TOV", "PTS1Q", "REB1Q", "AST1Q"];
-const MATCH_ST = TEAM_ST;
+const TEAM_ST = ["AST", "REB", "3PM", "3PA", "FTA", "FTM", "FGA", "FGM", "PTS"];
+const MATCH_ST = ["AST", "REB", "3PM", "PTS"];
 function betText(x) {
   const st = ST[x.stat] || x.stat, ou = x.side === "O" ? "Over" : "Under";
   if (x.kind === "ftt" || x.kind === "ftp") return `${x.name} primo tiro libero`;
