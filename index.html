@@ -117,9 +117,17 @@ function betText(x) {
 }
 // the bot's own rules (run.js CFG): value from EV 3%; stake = quarter Kelly, at most 2% of the budget per bet
 const MIN_EV = 0.03, MAX_STAKE = 2;
-const lastOf = x => ({ p: x.last && x.last.p != null ? x.last.p : x.p, price: x.last ? x.last.price : x.price, ev: x.last && x.last.ev != null ? x.last.ev : x.ev });
-const evOf = x => lastOf(x).ev;
-const stakeOf = x => { const { p, price, ev } = lastOf(x); if (!(ev >= MIN_EV) || !(price > 1)) return 0; return Math.min(MAX_STAKE, Math.max(0, (p * price - 1) / (price - 1) / 4 * 100)); };
+// the study counts each bet on its FIRST price and line (like the bot's recap); later prices / lines are kept as moves
+const evOf = x => x.ev;
+const stakeOf = x => { const { p, price, ev } = x; if (!(ev >= MIN_EV) || !(price > 1)) return 0; return Math.min(MAX_STAKE, Math.max(0, (p * price - 1) / (price - 1) / 4 * 100)); };
+// the newest event of a record: first entry, a new price (last) or a moved line (lineMoves)
+function latestOf(x) {
+  let r = { kind: "new", at: x.at, p: x.p, ev: x.ev, price: x.price, line: x.line };
+  if (x.last && x.last.at > r.at) r = { kind: "price", ...x.last, line: x.line };
+  const lm = (x.lineMoves || [])[(x.lineMoves || []).length - 1];
+  if (lm && lm.at > r.at) r = { kind: "line", ...lm };
+  return r;
+}
 const icon = s => s === "won" ? "✅" : s === "lost" ? "❌" : s === "pending" ? "⏳" : "➖";
 
 // ---------- GitHub ----------
@@ -242,7 +250,9 @@ const forGame = (arr, id) => (arr || []).filter(x => x.espnId === id);
 function lineItem(x, extra) {
   const e = evOf(x), ev = e != null ? `<span class="${e >= MIN_EV ? "pos" : e >= 0 ? "mut" : "neg"}">EV ${sgn(e * 100, 1)}%</span>` : "";
   const res = x.status && x.status !== "pending" ? ` · esito ${esc(x.result)}` : "";
-  const pr = x.profit != null && x.status !== "pending" ? `<div class="${x.profit >= 0 ? "pos" : "neg"}">${sgn(x.profit)}</div>` : "";
+  const lm = x.lineMoves || [], pm = x.moves || [];
+  if (!extra && (lm.length || pm.length)) extra = ` · ${[pm.length ? `quota → ${pm.map(m => (+m.price).toFixed(2)).join(" → ")}` : "", lm.length ? `linea → ${lm.map(m => m.line).join(" → ")}` : ""].filter(Boolean).join(" · ")}`;
+  const pr = x.profit != null && x.status !== "pending" ?`<div class="${x.profit >= 0 ? "pos" : "neg"}">${sgn(x.profit)}</div>` : "";
   return `<div class="it"><div class="ic0">${icon(x.status)}</div><div class="tx">${esc(betText(x))}<div class="mut">@ ${(+x.price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}${x.p != null ? " · prob. " + pct(x.p) : x.pm != null ? " · modello " + pct(x.pm) : ""}${res}${extra || ""}</div></div><div class="r">${ev}${pr}</div></div>`;
 }
 async function renderOggi() {
@@ -378,14 +388,16 @@ async function sendNow() {
   $("#upd").textContent = DBAT ? "dati " + itTime(DBAT) : "";
 }
 function resultsHtml(L) {
-  const xs = ((DB && DB.mine) || []).filter(x => new Date((x.last && x.last.at) || x.at).getTime() >= L.t - 60e3);
+  const xs = ((DB && DB.mine) || []).filter(x => new Date(latestOf(x).at).getTime() >= L.t - 60e3);
   if (!xs.length) return `<div class="card"><h2>Ultimo invio (${itTime(L.t)})</h2><div class="mut">Non vedo ancora le quote registrate: tocca ⟳ tra poco, oppure guarda la risposta su Telegram (le righe che il bot non capisce sono spiegate lì).</div></div>`;
   return `<div class="card"><h2>Risposta del bot (${itTime(L.t)})</h2>` + xs.map(x => {
-    const p = x.last && x.last.p != null ? x.last.p : x.p, ev = x.last && x.last.ev != null ? x.last.ev : x.ev, price = x.last ? x.last.price : x.price;
+    const l = latestOf(x), p = l.p, ev = l.ev, price = l.price;
     const minQ = p > 0 ? 1 / p : null;
-    return `<div class="res ${ev >= 0 ? "pos" : "neg"}"><div class="tx"><b>${esc(betText(x))}</b> @ ${(+price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}</div>
+    const note = l.kind === "price" ? `<div class="mut">🔁 già registrata: nuova quota salvata come movimento · nello studio conta la prima quota (${(+x.price).toFixed(2)})</div>`
+      : l.kind === "line" ? `<div class="mut">↕️ linea spostata (prima ${x.line}): salvata come movimento · nello studio conta la prima registrazione (${x.line} @ ${(+x.price).toFixed(2)})</div>` : "";
+    return `<div class="res ${ev >= MIN_EV ? "pos" : "neg"}"><div class="tx"><b>${esc(betText({ ...x, line: l.line }))}</b> @ ${(+price).toFixed(2)}${x.book ? " " + esc(x.book) : ""}</div>
       <div class="mut">prob. ${pct(p)} · <span class="${ev >= 0 ? "pos" : "neg"}">EV ${sgn(ev * 100, 1)}%</span>${minQ ? " · quota giusta " + minQ.toFixed(2) : ""}</div>
-      <div>${ev >= 0.03 ? "✅ Ha valore" : ev >= 0 ? "🟡 Valore minimo" : "⛔ Senza valore"}</div></div>`;
+      <div>${ev >= MIN_EV ? "✅ Ha valore" : ev >= 0 ? "🟡 Valore minimo" : "⛔ Senza valore"}</div>${note}</div>`;
   }).join("") + `<div class="mut" style="margin-top:8px">Le righe che il bot non ha capito non compaiono qui: il motivo è nel messaggio su Telegram.</div></div>`;
 }
 
